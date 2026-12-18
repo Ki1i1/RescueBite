@@ -1,0 +1,158 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  STUDENT
+  SELLER
+  ADMIN
+}
+
+enum MerchantStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum OfferStatus {
+  ACTIVE
+  SOLD_OUT
+  EXPIRED
+  ARCHIVED
+}
+
+enum OrderStatus {
+  PENDING_PAYMENT
+  PAID
+  COMPLETED
+  CANCELLED
+  EXPIRED
+  FAILED
+}
+
+enum RedemptionMethod {
+  QR_SCAN
+  MANUAL_CODE
+}
+
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  displayName  String?
+  passwordHash String
+  credentialVersion Int  @default(0)
+  role         UserRole  @default(STUDENT)
+  merchant     Merchant?
+  orders       Order[]
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model Merchant {
+  id           String         @id @default(uuid())
+  ownerId      String         @unique
+  owner        User           @relation(fields: [ownerId], references: [id])
+  name         String
+  locationName String
+  status       MerchantStatus @default(ACTIVE)
+  offers       FoodOffer[]
+  orders       Order[]
+  redemptions  Redemption[]
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+}
+
+model FoodOffer {
+  id             String      @id @default(uuid())
+  merchantId     String
+  merchant       Merchant    @relation(fields: [merchantId], references: [id])
+  name           String
+  description    String?
+  photoUrl       String?
+  normalPrice    Int
+  discountPrice  Int
+  totalStock     Int
+  availableStock Int
+  pickupStart    DateTime
+  pickupEnd      DateTime
+  foodSafeConfirmedAt DateTime?
+  status         OfferStatus @default(ACTIVE)
+  photo          FoodOfferPhoto?
+  orders         Order[]
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+}
+
+model FoodOfferPhoto {
+  foodOfferId String    @id
+  foodOffer   FoodOffer @relation(fields: [foodOfferId], references: [id], onDelete: Cascade)
+  contentType String
+  bytes       Bytes
+}
+
+model Order {
+  id          String       @id @default(uuid())
+  studentId   String
+  student     User         @relation(fields: [studentId], references: [id])
+  foodOfferId String
+  foodOffer   FoodOffer    @relation(fields: [foodOfferId], references: [id])
+  merchantId  String
+  merchant    Merchant     @relation(fields: [merchantId], references: [id])
+  quantity    Int
+  totalPrice  Int
+  status      OrderStatus  @default(PENDING_PAYMENT)
+  requestKey  String?
+  productName String?
+  unitPrice   Int?
+  pickupCode  String?      @unique
+  qrPayload   String?
+  pickupStart DateTime
+  pickupEnd   DateTime
+  @@unique([studentId, requestKey])
+  @@index([merchantId, createdAt])
+  @@index([studentId, createdAt])
+  payment     Payment?
+  redemption  Redemption?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+}
+
+model Payment {
+  id                    String    @id @default(uuid())
+  orderId               String    @unique
+  order                 Order     @relation(fields: [orderId], references: [id])
+  gateway               String    @default("midtrans")
+  midtransOrderId       String?
+  midtransTransactionId String?
+  snapToken             String?
+  snapUrl               String?
+  checkoutExpiresAt     DateTime?
+  lastStatusCheckAt     DateTime?
+  paymentType           String?
+  transactionStatus     String?
+  grossAmount           Int?
+  paidAt                DateTime?
+  expiredAt             DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+}
+
+model Redemption {
+  id         String           @id @default(uuid())
+  orderId    String           @unique
+  order      Order            @relation(fields: [orderId], references: [id])
+  merchantId String
+  merchant   Merchant         @relation(fields: [merchantId], references: [id])
+  redeemedBy String
+  method     RedemptionMethod
+  redeemedAt DateTime         @default(now())
+}
+model RevokedToken {
+  digest String @id
+  expiresAt DateTime
+  @@index([expiresAt])
+}

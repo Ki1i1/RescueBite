@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.log
+*.tsbuildinfo
+.local/
+android/.gradle/
+android/local.properties
+android/**/build/
+
+android/.gradle-user-home/
+android/.android-home/
+android/app/src/main/assets/www/
+qa/

@@ -1,0 +1,14 @@
+plugins { id 'com.android.application' }
+android {
+ namespace 'id.rescuebite.student'
+ compileSdk { version = release(36) { minorApiLevel = 1 } }
+ defaultConfig { applicationId 'id.rescuebite.student'; minSdk 26; targetSdk 36; versionCode 1; versionName '0.1.0' }
+ buildFeatures { buildConfig true }
+ buildTypes {
+  debug { applicationIdSuffix '.debug'; versionNameSuffix '-debug'; buildConfigField 'String', 'API_URL', '"http://127.0.0.1:3100/api"' }
+  release { minifyEnabled false; buildConfigField 'String', 'API_URL', '"' + providers.gradleProperty('rescuebiteApiUrl').getOrElse('') + '"' }
+ }
+ compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+tasks.register('syncWeb', Sync) { from '../../mobile-web/dist'; into 'src/main/assets/www'; doFirst { if (!file('../../mobile-web/dist/index.html').exists()) throw new GradleException('Build mobile-web first: npm run build') } }
+tasks.named('preBuild').configure { dependsOn 'syncWeb' }
